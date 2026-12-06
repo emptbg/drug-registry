@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>보건실 약품 자동 등록</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: '맑은 고딕', sans-serif; background-color: #f8fafc; margin: 0; padding: 15px; color: #1e293b; }
+    .container { max-width: 480px; margin: 0 auto; background: white; padding: 20px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    h2 { color: #0f172a; text-align: center; margin-top: 0; font-size: 20px; }
+    .desc { font-size: 13px; color: #64748b; text-align: center; margin-bottom: 20px; line-height: 1.4; }
+    
+    .file-label { display: block; padding: 16px; background: #eff6ff; border: 2px dashed #3b82f6; border-radius: 12px; text-align: center; cursor: pointer; font-weight: bold; color: #1d4ed8; font-size: 15px; }
+    .file-label:active { background: #dbeafe; }
+    input[type="file"] { display: none; }
+    
+    #status { margin-top: 15px; padding: 12px; border-radius: 8px; font-size: 13px; text-align: center; display: none; word-break: break-all; }
+    .status-loading { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; display: block !important; }
+    .status-success { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; display: block !important; }
+    .status-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; display: block !important; }
+
+    .result-card { background: #f8fafc; border: 2px solid #2563eb; border-radius: 12px; padding: 15px; margin-top: 15px; display: none; }
+    .result-card h3 { margin: 0 0 12px 0; font-size: 16px; color: #1d4ed8; text-align: center; }
+    
+    .result-item-box { background: white; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+    .result-item-box:last-child { margin-bottom: 0; }
+    .info-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; }
+    .info-row:last-child { margin-bottom: 0; }
+    .info-label { font-weight: bold; color: #475569; }
+    .info-val { font-weight: bold; color: #0f172a; text-align: right; }
+    
+    hr { margin: 25px 0 20px 0; border: 0; border-top: 1px solid #e2e8f0; }
+    
+    .alert-card { background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 14px; margin-bottom: 20px; display: none; }
+    .alert-header { font-size: 14px; font-weight: bold; color: #991b1b; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+    .alert-count { background: #dc2626; color: white; border-radius: 12px; padding: 2px 8px; font-size: 12px; }
+
+    .filter-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .filter-tabs { display: flex; gap: 6px; }
+    .tab-btn { padding: 6px 12px; font-size: 12px; border: 1px solid #cbd5e1; background: white; color: #64748b; border-radius: 20px; cursor: pointer; font-weight: bold; }
+    .tab-btn.active { background: #2563eb; color: white; border-color: #2563eb; }
+    .refresh-btn { padding: 6px 12px; font-size: 12px; background: #64748b; color: white; border: none; border-radius: 6px; cursor: pointer; }
+    
+    #alertItems, #drugList { display: flex; flex-direction: column; gap: 8px; }
+    #drugList { max-height: 400px; overflow-y: auto; padding: 2px; }
+
+    .drug-card {
+      display: flex;
+      align-items: center;
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      gap: 12px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+    }
+
+    .dday-badge {
+      padding: 6px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: bold;
+      text-align: center;
+      flex-shrink: 0;
+      min-width: 50px;
+    }
+    .dday-badge.expired { background-color: #fee2e2; color: #b91c1c; }
+    .dday-badge.warning { background-color: #fef3c7; color: #b45309; }
+    .dday-badge.safe { background-color: #d1fae5; color: #047857; }
+    .dday-badge.unknown { background-color: #f1f5f9; color: #64748b; }
+
+    .drug-info { flex-grow: 1; min-width: 0; }
+    .drug-name { font-weight: bold; font-size: 14px; color: #0f172a; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .drug-sub { font-size: 11px; color: #64748b; }
+
+    .action-group {
+      display: flex;
+      gap: 4px;
+      background-color: #f1f5f9;
+      padding: 4px;
+      border-radius: 12px;
+      flex-shrink: 0;
+    }
+    .btn-act {
+      width: 34px;
+      height: 34px;
+      border: none;
+      background-color: transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      transition: background-color 0.2s;
+    }
+    .btn-act:hover { background-color: white; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+    .btn-act.use:hover { color: #16a34a; }
+    .btn-act.del:hover { color: #dc2626; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>💊 보건실 약품 자동 등록</h2>
+    <p class="desc">약품 상자 앞면(이름)과 측면(유효기간) 사진을<br><b>여러 장 선택</b>해서 올려주세요.</p>
+    
+    <label for="imageInput" class="file-label">📷 사진 촬영 / 선택 (여러 장 선택)</label>
+    <input type="file" id="imageInput" accept="image/*" multiple onchange="handleImageUpload()">
+
+    <div id="status"></div>
+
+    <div id="resultCard" class="result-card">
+      <h3>✨ 인식 및 구글 시트 저장 완료!</h3>
+      <div id="resultItems"></div>
+    </div>
+
+    <hr>
+
+    <div id="alertCard" class="alert-card">
+      <div class="alert-header">
+        <span>🚨 유효기간 임박 · 만료 약품</span>
+        <span id="alertCount" class="alert-count">0건</span>
+      </div>
+      <div id="alertItems"></div>
+    </div>
+
+    <div class="filter-container">
+      <div class="filter-tabs">
+        <button id="tabAll" class="tab-btn active" onclick="switchTab('all')">전체 목록</button>
+        <button id="tabDanger" class="tab-btn" onclick="switchTab('danger')">⚠️ 임박·만료만</button>
+      </div>
+      <button class="refresh-btn" onclick="loadDrugList()">새로고침</button>
+    </div>
+
+    <div id="drugList">⏳ 목록을 불러오는 중...</div>
+  </div>
+
+  <script>
+    let globalDrugList = [];
+    let currentFilter = 'all';
+
+    function getExpiryInfo(expiryVal) {
+      try {
+        if (!expiryVal) return { isImpending: false, text: '기한 미확인', diffDays: 9999, badgeText: '미확인', badgeClass: 'unknown' };
+        
+        const str = String(expiryVal).trim();
+        if (str === '' || str === '미확인') {
+          return { isImpending: false, text: '기한 미확인', diffDays: 9999, badgeText: '미확인', badgeClass: 'unknown' };
+        }
+
+        const cleanStr = str.replace(/[^0-9-]/g, '').trim();
+        const parts = cleanStr.split('-');
+        if (parts.length < 2) {
+          return { isImpending: false, text: str, diffDays: 9999, badgeText: '표시없음', badgeClass: 'unknown' };
+        }
+
+        const year = parseInt(parts[0], 10);
+        const month = parseInt(parts[1], 10);
+        const day = parts.length >= 3 ? parseInt(parts[2], 10) : new Date(year, month, 0).getDate();
+
+        if (isNaN(year) || isNaN(month) || isNaN(day)) {
+          return { isImpending: false, text: str, diffDays: 9999, badgeText: '표시없음', badgeClass: 'unknown' };
+        }
+
+        const expDate = new Date(year, month - 1, day);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        expDate.setHours(0, 0, 0, 0);
+
+        const diffTime = expDate.getTime() - today.getTime();
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+        let badgeText = '';
+        let badgeClass = '';
+
+        if (diffDays < 0) {
+          badgeText = '만료됨';
+          badgeClass = 'expired';
+        } else if (diffDays === 0) {
+          badgeText = 'D-Day';
+          badgeClass = 'expired';
+        } else if (diffDays <= 30) {
+          badgeText = `D-${diffDays}`;
+          badgeClass = 'warning';
+        } else {
+          badgeText = `D+${diffDays}`;
+          badgeClass = 'safe';
+        }
+
+        return {
+          isImpending: diffDays <= 30,
+          diffDays: diffDays,
+          text: str,
+          badgeText: badgeText,
+          badgeClass: badgeClass
+        };
+      } catch (e) {
+        return { isImpending: false, text: String(expiryVal || '기한 미확인'), diffDays: 9999, badgeText: '미확인', badgeClass: 'unknown' };
+      }
+    }
+
+    function resizeAndConvertToDataUrl(file, maxWidth = 1200) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth || height > maxWidth) {
+              if (width > height) {
+                height = Math.round((height * maxWidth) / width);
+                width = maxWidth;
+              } else {
+                width = Math.round((width * maxWidth) / height);
+                height = maxWidth;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', 0.85));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleImageUpload() {
+      const fileInput = document.getElementById('imageInput');
+      const status = document.getElementById('status');
+      const resultCard = document.getElementById('resultCard');
+
+      if (!fileInput.files.length) return;
+
+      status.className = 'status-loading';
+      status.innerText = '⏳ AI가 사진을 종합 분석하여 저장 중입니다...';
+      resultCard.style.display = 'none';
+
+      try {
+        const base64Images = [];
+        for (let i = 0; i < fileInput.files.length; i++) {
+          const dataUrl = await resizeAndConvertToDataUrl(fileInput.files[i]);
+          base64Images.push(dataUrl);
+        }
+
+        google.script.run
+          .withSuccessHandler(onSuccess)
+          .withFailureHandler(onFailure)
+          .processImages(base64Images);
+
+      } catch (err) {
+        onFailure(err);
+      }
+    }
+
+    function onSuccess(res) {
+      const status = document.getElementById('status');
+      const resultCard = document.getElementById('resultCard');
+
+      if (res && res.success) {
+        const items = res.data;
+        let html = '';
+
+        items.forEach((item) => {
+          const expInfo = getExpiryInfo(item.expiryDate);
+          html += `
+            <div class="result-item-box">
+              <div class="info-row"><span class="info-label">약품명</span><span class="info-val">${item.drugName || '미확인'}</span></div>
+              <div class="info-row"><span class="info-label">유효기간</span><span class="info-val" style="color: ${expInfo.isImpending ? '#dc2626' : '#334155'}">${expInfo.text}</span></div>
+              <div class="info-row"><span class="info-label">분류 / 수량</span><span class="info-val">${item.category || '-'} (${item.quantity || '-'})</span></div>
+            </div>
+          `;
+        });
+
+        document.getElementById('resultItems').innerHTML = html;
+        status.className = 'status-success';
+        status.innerText = `✅ 총 ${items.length}건의 항목이 성공적으로 등록되었습니다!`;
+        resultCard.style.display = 'block';
+
+        document.getElementById('imageInput').value = '';
+        loadDrugList();
+      } else {
+        onFailure(res ? res.error : '알 수 없는 오류가 발생했습니다.');
+      }
+    }
+
+    function onFailure(err) {
+      const status = document.getElementById('status');
+      status.className = 'status-error';
+      status.innerText = '❌ 오류 발생: ' + (err.message || err);
+    }
+
+    function loadDrugList() {
+      const listDiv = document.getElementById('drugList');
+      google.script.run
+        .withSuccessHandler(function(list) {
+          globalDrugList = list || [];
+          renderUI();
+        })
+        .withFailureHandler(function(err) {
+          listDiv.innerHTML = '<div style="color:#b91c1c; text-align:center;">목록 불러오기 실패</div>';
+        })
+        .getDrugList();
+    }
+
+    function generateCardHtml(item) {
+      const exp = item.expInfo;
+      const rIdx = item.rowIndex; // 올바른 변수명으로 매핑
+      
+      return `
+        <div class="drug-card">
+          <div class="dday-badge ${exp.badgeClass}">${exp.badgeText}</div>
+          <div class="drug-info">
+            <div class="drug-name">${item.name || '이름 없음'}</div>
+            <div class="drug-sub">${item.category || '기타'} · ${item.quantity || '-'}개 · ~ ${exp.text}</div>
+          </div>
+          <div class="action-group">
+            <button class="btn-act use" onclick="handleAction(${rIdx}, '${item.name}', '사용')" title="사용 완료">✓</button>
+            <button class="btn-act del" onclick="handleAction(${rIdx}, '${item.name}', '폐기')" title="폐기">🗑</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUI() {
+      const alertCard = document.getElementById('alertCard');
+      const alertItems = document.getElementById('alertItems');
+      const alertCount = document.getElementById('alertCount');
+      const listDiv = document.getElementById('drugList');
+
+      if (!globalDrugList || globalDrugList.length === 0) {
+        alertCard.style.display = 'none';
+        listDiv.innerHTML = '<div style="color:#64748b; text-align:center; padding: 20px 0;">등록된 약품이 없습니다.</div>';
+        return;
+      }
+
+      const mappedList = globalDrugList.map(item => ({ ...item, expInfo: getExpiryInfo(item.expiry) }));
+
+      const dangerList = mappedList
+        .filter(item => item.expInfo.isImpending)
+        .sort((a, b) => a.expInfo.diffDays - b.expInfo.diffDays);
+
+      if (dangerList.length > 0) {
+        alertCount.innerText = `${dangerList.length}건`;
+        alertItems.innerHTML = dangerList.map(generateCardHtml).join('');
+        alertCard.style.display = 'block';
+      } else {
+        alertCard.style.display = 'none';
+      }
+
+      const displayList = currentFilter === 'danger' ? dangerList : mappedList;
+
+      if (displayList.length === 0) {
+        listDiv.innerHTML = '<div style="color:#64748b; text-align:center; padding: 20px 0;">해당되는 약품이 없습니다.</div>';
+        return;
+      }
+
+      listDiv.innerHTML = displayList.map(generateCardHtml).join('');
+    }
+
+    function handleAction(rowIndex, drugName, actionName) {
+      if (!confirm(`[${drugName}]\\n이 약품을 ${actionName} 처리하시겠습니까?`)) {
+        return;
+      }
+
+      const status = document.getElementById('status');
+      status.className = 'status-loading';
+      status.innerText = `⏳ [${drugName}] ${actionName} 처리 중...`;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            status.className = 'status-success';
+            status.innerText = `✅ [${drugName}] 항목이 삭제되었습니다.`;
+            loadDrugList();
+          } else {
+            status.className = 'status-error';
+            status.innerText = '❌ 오류: ' + (res.error || '삭제 실패');
+          }
+        })
+        .withFailureHandler(function(err) {
+          status.className = 'status-error';
+          status.innerText = '❌ 서버 오류: ' + err;
+        })
+        .deleteDrugRow(rowIndex); 
+    }
+
+    function switchTab(tabType) {
+      currentFilter = tabType;
+      document.getElementById('tabAll').className = tabType === 'all' ? 'tab-btn active' : 'tab-btn';
+      document.getElementById('tabDanger').className = tabType === 'danger' ? 'tab-btn active' : 'tab-btn';
+      renderUI();
+    }
+
+    window.onload = loadDrugList;
+  </script>
+</body>
+</html>
